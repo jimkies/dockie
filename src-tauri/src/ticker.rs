@@ -37,14 +37,15 @@ pub fn start(app: AppHandle) {
   std::thread::spawn(move || {
     let mut minimized_since: HashMap<u32, u64> = HashMap::new();
     let mut last_trim: HashMap<u32, u64> = HashMap::new();
+    let mut watch = crate::remote::Watch::default();
     loop {
       std::thread::sleep(std::time::Duration::from_secs(1));
-      let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| tick(&app, &mut minimized_since, &mut last_trim)));
+      let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| tick(&app, &mut minimized_since, &mut last_trim, &mut watch)));
     }
   });
 }
 
-fn tick(app: &AppHandle, minimized_since: &mut HashMap<u32, u64>, last_trim: &mut HashMap<u32, u64>) {
+fn tick(app: &AppHandle, minimized_since: &mut HashMap<u32, u64>, last_trim: &mut HashMap<u32, u64>, watch: &mut crate::remote::Watch) {
   let ctx = app.state::<AppCtx>();
   reconcile(&ctx);
   let procs = procs::roblox_processes();
@@ -55,10 +56,22 @@ fn tick(app: &AppHandle, minimized_since: &mut HashMap<u32, u64>, last_trim: &mu
   minimized_since.retain(|p, _| alive.iter().any(|l| l.pid == *p));
   last_trim.retain(|p, _| alive.iter().any(|l| l.pid == *p));
 
+  let hub = &ctx.remote.hub;
+  let phones = hub.wants_frames();
+  let mut windows: HashMap<u64, bool> = HashMap::new(); // user -> minimized, for the phones
+  let mut captures = vec![];
   for l in &alive {
     let Some((_, hwnd)) = procs::main_window(&[l.pid]) else { continue };
     let minimized = procs::is_minimized(hwnd);
-    let image = if minimized { None } else { preview::capture_data_url(hwnd).ok() };
+    windows.insert(l.user_id, minimized);
+    let frame = if minimized { None } else { preview::capture(hwnd).ok() };
+    if !minimized {
+      captures.push((l.pid, frame.is_some()));
+    }
+    if phones && let Some(img) = &frame {
+      crate::remote_host::phone_preview(hub, l.user_id, img);
+    }
+    let image = frame.as_ref().and_then(|img| preview::data_url(img).ok());
     let _ = app.emit("preview", Preview { user_id: l.user_id, minimized, image });
     if let Some(name) = names.get(&l.user_id) {
       let want = format!("Roblox · {name}");
@@ -89,6 +102,9 @@ fn tick(app: &AppHandle, minimized_since: &mut HashMap<u32, u64>, last_trim: &mu
   let exe_name = crate::executor::exe_name(&ctx.settings.lock().unwrap().executor_path).unwrap_or_default();
   crate::exec_tray::sync(app, exe_pid, &exe_name);
   let _ = app.emit("attach", ctx.attach.statuses());
+  let list = ctx.accounts.lock().unwrap().iter().map(|a| crate::remote::account_in(a.user_id, &a.username, &a.display_name, windows.get(&a.user_id).copied())).collect();
+  hub.update(list);
+  hub.set_display_off(watch.display_off(&captures));
   let user_ids: Vec<u64> = alive.iter().map(|l| l.user_id).collect();
   let _ = app.emit("running", serde_json::json!({ "user_ids": user_ids }));
 }

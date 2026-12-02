@@ -44,8 +44,14 @@ function attachView(s) {
   return null;
 }
 
+// Remote tab: how many phones, in words.
+function phonesText(n) {
+  if (!n) return "Waiting for your phone…";
+  return n === 1 ? "iPhone connected" : `${n} phones connected`;
+}
+
 // Which way a tab switch moves: 1 = to a tab on the right, -1 = left.
-const TABS = ["accounts", "windows", "settings"];
+const TABS = ["accounts", "windows", "remote", "settings"];
 const tabStep = (from, to) => Math.sign(TABS.indexOf(to) - TABS.indexOf(from));
 
-if (typeof module !== "undefined") module.exports = { tileState, warnText, searchPlan, fmtBytes, fmtUptime, tabStep, attachView };
+if (typeof module !== "undefined") module.exports = { tileState, warnText, searchPlan, fmtBytes, fmtUptime, tabStep, attachView, phonesText };

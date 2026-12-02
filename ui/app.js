@@ -148,6 +148,7 @@ function showTab(name) {
     $("tab-" + name).animate([{ opacity: 0, translate: `${24 * step}px 0` }, { opacity: 1, translate: "0 0" }], { duration: 220, easing: "cubic-bezier(.22, 1, .36, 1)" });
   }
   if (name === "windows") renderWindows(); // fresh numbers right away; the poll keeps them current
+  if (name === "remote") loadRemote();
 }
 function renderBars() {
   const w = warnText(snap);
@@ -673,6 +674,78 @@ async function choose(folder) {
     toast(folder ? "dockie_antiafk.lua is in place" : `Executor set to ${path.split(/[\\/]/).pop()}`);
   }
 }
+
+// ---- remote: the phone server ----
+let remote = null;
+function renderRemote(r, { won = false } = {}) {
+  const prev = remote;
+  remote = r;
+  $("rm-on").checked = r.enabled;
+  $("rm-err").hidden = !r.error;
+  $("rm-err").textContent = r.error ?? "";
+  const on = r.enabled && r.listening;
+  $("rm-pair").hidden = !on;
+  $("rm-details").hidden = !on;
+  $("rm-on-help").textContent = on
+    ? `On. Phones on your network can find this PC as ${r.pc_name}.`
+    : "Lets the Dockie Remote app on your iPhone watch your accounts' windows over your home network.";
+  if (!on) return;
+  // the QR only changes with the token or address; swapping the src every poll would flicker
+  if (r.qr && $("rm-qr").dataset.src !== r.qr) { $("rm-qr").src = r.qr; $("rm-qr").dataset.src = r.qr; }
+  $("rm-qr").hidden = !r.qr;
+  $("rm-qr-none").hidden = !!r.qr;
+  $("rm-qr-none").textContent = r.host ? "" : "This PC isn't on a network yet";
+  const p = $("rm-phones");
+  p.textContent = phonesText(r.phones);
+  p.classList.toggle("ok", r.phones > 0);
+  // a phone pairing for the first time is the win this screen is for
+  if (prev && r.phones > prev.phones && !reduceMotion()) p.animate([{ scale: .96, opacity: .4 }, { scale: 1, opacity: 1 }], { duration: 250, easing: "cubic-bezier(.22, 1, .36, 1)" });
+  if (won) toast("Pairing reset. Scan the new code with Dockie Remote.");
+  $("rm-host").textContent = r.host ? `${r.pc_name} · ${r.host}:${r.port}` : `${r.pc_name} · no network address`;
+  $("rm-host-warn").hidden = r.host_ok || !r.host;
+  $("rm-host-warn").textContent = `Dockie Remote only connects to home network (10.x, 172.16–31.x, 192.168.x) or Tailscale addresses, so it can't reach ${r.host}.`;
+  $("rm-away").textContent = r.away ?? "Not set up";
+  $("rm-away").classList.toggle("unset", !r.away);
+  $("rm-away-help").textContent = r.away
+    ? "Your Tailscale address. Enter it as the Away address in the app's Settings to connect from anywhere."
+    : "Install Tailscale on this PC and your iPhone to connect away from home.";
+  $("rm-away-copy").hidden = !r.away;
+  $("rm-token").textContent = r.token;
+}
+async function loadRemote() {
+  try { renderRemote(await invoke("remote_status")); } catch (e) { fail(e); }
+}
+// Copy buttons say "Copied" in place for a moment, so the click visibly did something.
+function copyButton(btn, text) {
+  navigator.clipboard.writeText(text).then(() => {
+    setLabel(btn, "Copied");
+    clearTimeout(btn._t);
+    btn._t = setTimeout(() => setLabel(btn, "Copy"), 1500);
+  }, fail);
+}
+$("rm-on").addEventListener("change", async () => {
+  const sw = $("rm-on");
+  sw.disabled = true;
+  try {
+    renderRemote(await invoke("set_remote_enabled", { on: sw.checked }));
+  } catch (e) {
+    shake(sw);
+    await loadRemote(); // shows the reason under the switch
+  } finally {
+    sw.disabled = false;
+  }
+});
+$("rm-reset").addEventListener("click", async () => {
+  if (!(await ask("Every paired phone will disconnect and has to scan the new code. Reset pairing?"))) return;
+  try { renderRemote(await invoke("reset_remote_pairing"), { won: true }); } catch (e) { fail(e); }
+});
+setLabel($("rm-token-copy"), "Copy");
+setLabel($("rm-away-copy"), "Copy");
+$("rm-token-copy").addEventListener("click", () => copyButton($("rm-token-copy"), remote?.token ?? ""));
+$("rm-away-copy").addEventListener("click", () => copyButton($("rm-away-copy"), remote?.away ?? ""));
+listen("remote", () => loadRemote());
+// the address can change (Wi-Fi, Tailscale); re-read it while the tab is open
+setInterval(() => { if (currentTab === "remote") loadRemote(); }, 5000);
 
 // ---- wiring ----
 for (const b of document.querySelectorAll("[role=tab]")) b.addEventListener("click", () => showTab(b.dataset.tab));
