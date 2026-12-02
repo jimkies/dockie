@@ -77,8 +77,8 @@ fn grab(hwnd: HWND) -> Result<(u32, u32, Vec<u8>)> {
   Ok((w, h, bgra))
 }
 
-/// Window `hwnd` as a 240px-wide JPEG data URL.
-pub fn capture_data_url(hwnd: isize) -> Result<String> {
+/// One frame of window `hwnd`. Err for an empty or all-black window (nothing drawn yet, or the display is off).
+pub fn capture(hwnd: isize) -> Result<RgbImage> {
   let (w, h, bgra) = grab(HWND(hwnd as *mut _))?;
   if w == 0 || h == 0 {
     bail!("empty window");
@@ -87,11 +87,25 @@ pub fn capture_data_url(hwnd: isize) -> Result<String> {
   if is_black(&rgb) {
     bail!("black");
   }
-  let img = RgbImage::from_raw(w as u32, h as u32, rgb).unwrap();
-  let small = imageops::resize(&img, WIDTH, (WIDTH * h as u32 / w as u32).max(1), FilterType::Triangle);
+  Ok(RgbImage::from_raw(w, h, rgb).unwrap())
+}
+
+/// `img` scaled down to at most `width` pixels wide (never up), as a base64 JPEG.
+pub fn jpeg_b64(img: &RgbImage, width: u32, quality: u8) -> Result<String> {
+  let (w, h) = img.dimensions();
   let mut jpeg = Vec::new();
-  JpegEncoder::new_with_quality(&mut jpeg, 70).encode_image(&small)?;
-  Ok(format!("data:image/jpeg;base64,{}", STANDARD.encode(jpeg)))
+  let mut enc = JpegEncoder::new_with_quality(&mut jpeg, quality);
+  if w > width {
+    enc.encode_image(&imageops::resize(img, width, (width * h / w).max(1), FilterType::Triangle))?;
+  } else {
+    enc.encode_image(img)?;
+  }
+  Ok(STANDARD.encode(jpeg))
+}
+
+/// A frame as the 240px-wide JPEG data URL the account tiles show.
+pub fn data_url(img: &RgbImage) -> Result<String> {
+  Ok(format!("data:image/jpeg;base64,{}", jpeg_b64(img, WIDTH, 70)?))
 }
 
 /// Every byte near zero: the capture returned nothing drawn.

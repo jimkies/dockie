@@ -1,5 +1,6 @@
 pub mod app;
 pub mod attach;
+pub mod bonjour;
 pub mod commands;
 pub mod dpapi;
 pub mod exec_tray;
@@ -11,6 +12,8 @@ pub mod logfile;
 pub mod login;
 pub mod preview;
 pub mod procs;
+pub mod remote;
+pub mod remote_host;
 pub mod roblox_api;
 pub mod store;
 pub mod ticker;
@@ -60,6 +63,7 @@ pub fn run() {
       let h = app.handle().clone();
       tauri::async_runtime::spawn(async move { executor::autostart(&h).await });
       exec_tray::start(app.handle())?;
+      remote_host::start(app.handle());
       ticker::start(app.handle().clone());
       // a panic on the main thread ends Dockie: put windows back first (the ticker catches its own panics)
       let h = app.handle().clone();
@@ -106,6 +110,9 @@ pub fn run() {
       commands::roblox_windows,
       commands::close_pid,
       commands::close_all_roblox,
+      commands::remote_status,
+      commands::set_remote_enabled,
+      commands::reset_remote_pairing,
       quit,
     ])
     .build(tauri::generate_context!())
@@ -115,6 +122,7 @@ pub fn run() {
         logfile::log("Dockie exiting: restoring windows");
         winstyle::restore_all(&app.state::<app::AppCtx>(), false);
         exec_tray::stop(app);
+        app.state::<app::AppCtx>().remote.stop();
       }
     });
 }

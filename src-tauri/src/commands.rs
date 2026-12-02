@@ -225,3 +225,21 @@ pub fn close_pid(pid: u32) -> Res<()> {
 pub async fn close_all_roblox(app: AppHandle) -> bool {
   launcher::close_all(&app.state::<AppCtx>()).await
 }
+
+/// The Remote tab: on/off, addresses, pairing token and QR code, phones connected.
+#[tauri::command]
+pub fn remote_status(ctx: State<AppCtx>) -> crate::remote_host::Status {
+  ctx.remote.status()
+}
+
+#[tauri::command]
+pub fn set_remote_enabled(ctx: State<AppCtx>, on: bool) -> Res<crate::remote_host::Status> {
+  ctx.remote.set_enabled(on)?;
+  Ok(ctx.remote.status())
+}
+
+#[tauri::command]
+pub fn reset_remote_pairing(ctx: State<AppCtx>) -> Res<crate::remote_host::Status> {
+  ctx.remote.reset_pairing()?;
+  Ok(ctx.remote.status())
+}
