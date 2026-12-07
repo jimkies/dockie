@@ -15,6 +15,7 @@
     <span class="seg-pill" aria-hidden="true"></span>
     <button role="tab" data-tab="accounts" aria-selected="true">Accounts</button>
     <button role="tab" data-tab="windows" aria-selected="false">Windows</button>
+    <button role="tab" data-tab="remote" aria-selected="false">Remote</button>
     <button role="tab" data-tab="settings" aria-selected="false">Settings</button>
   </nav>
   <div class="drag" data-tauri-drag-region></div>
@@ -100,6 +101,56 @@
       <h1>No Roblox windows open</h1>
       <p>Launched accounts show up here with a live preview and memory use</p>
       <div class="row"><button id="win-go" class="btn primary lg">Go to Accounts</button></div>
+    </div>
+  </section>
+
+  <section id="tab-remote" hidden>
+    <div class="page-head"><h1>Remote</h1></div>
+    <div class="set-row">
+      <div><label for="rm-on">Dockie Remote</label>
+        <p id="rm-on-help" class="help">Lets the Dockie Remote app on your iPhone watch your accounts' windows over your home network.</p></div>
+      <input id="rm-on" class="switch" type="checkbox" role="switch" aria-describedby="rm-on-help">
+    </div>
+    <p id="rm-err" class="help bad rm-err" aria-live="polite" hidden></p>
+
+    <div id="rm-pair" class="pair" hidden>
+      <div class="qr-frame"><img id="rm-qr" alt="Pairing QR code" width="232" height="232"><span id="rm-qr-none" class="qr-none" hidden></span></div>
+      <div class="pair-side">
+        <h2>Pair your iPhone</h2>
+        <ol class="steps">
+          <li><span>Open Dockie Remote</span></li>
+          <li><span>Tap <b>Scan QR code</b></span></li>
+          <li><span>Point the camera at this code</span></li>
+        </ol>
+        <p id="rm-phones" class="phones" aria-live="polite"></p>
+        <p class="help">If Windows asks, allow Dockie on private networks.</p>
+      </div>
+    </div>
+
+    <div id="rm-details" hidden>
+      <h2 class="group">Connection</h2>
+      <div class="set-row">
+        <div class="grow-min"><span class="label">This PC</span>
+          <p id="rm-host" class="help path"></p>
+          <p id="rm-host-warn" class="help bad" hidden></p></div>
+      </div>
+      <div class="set-row">
+        <div class="grow-min"><span class="label" id="rm-away-label">Away address</span>
+          <p id="rm-away" class="help path"></p>
+          <p id="rm-away-help" class="help"></p></div>
+        <button id="rm-away-copy" class="btn" aria-describedby="rm-away-label">Copy</button>
+      </div>
+      <div class="set-row">
+        <div class="grow-min"><span class="label" id="rm-token-label">Pairing token</span>
+          <p id="rm-token" class="help path token"></p>
+          <p class="help">For pairing without the camera: pick this PC under "PCs on this network" in the app and paste it.</p></div>
+        <button id="rm-token-copy" class="btn" aria-describedby="rm-token-label">Copy</button>
+      </div>
+      <div class="set-row">
+        <div><span class="label">Reset pairing</span>
+          <p class="help">Makes a new code. Every paired phone disconnects and has to scan again. Use it if the token may have leaked.</p></div>
+        <button id="rm-reset" class="btn danger">Reset pairing</button>
+      </div>
     </div>
   </section>
 

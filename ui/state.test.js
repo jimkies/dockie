@@ -51,3 +51,11 @@ assert.equal(tabStep("accounts", "settings"), 1);
 assert.equal(tabStep("settings", "windows"), -1);
 assert.equal(tabStep("windows", "windows"), 0);
 console.log("format ok");
+
+const { phonesText } = require("./state.js");
+assert.equal(phonesText(0), "Waiting for your phone…");
+assert.equal(phonesText(1), "iPhone connected");
+assert.equal(phonesText(3), "3 phones connected");
+assert.equal(tabStep("remote", "settings"), 1);
+assert.equal(tabStep("remote", "windows"), -1);
+console.log("remote ok");

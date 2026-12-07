@@ -18,12 +18,14 @@ pub struct AppCtx {
   pub launching: AtomicBool,
   pub labels: Mutex<HashMap<String, String>>,
   pub attach: crate::attach::Server,
+  pub remote: crate::remote_host::Remote,
   // set when accounts.json was unreadable; we must not overwrite it
   pub load_err: Option<String>,
 }
 
 impl AppCtx {
   pub fn new(dir: std::path::PathBuf) -> AppCtx {
+    let remote = crate::remote_host::Remote::new(&dir);
     let store = Store::new(dir);
     let (accounts, load_err) = match store.load_accounts() {
       Ok(a) => (a, None),
@@ -40,6 +42,7 @@ impl AppCtx {
       launching: AtomicBool::new(false),
       labels: Mutex::new(HashMap::new()),
       attach: Default::default(),
+      remote,
       load_err,
     }
   }
